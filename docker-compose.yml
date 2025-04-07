@@ -1,0 +1,53 @@
+
+---
+
+version: "3.9"
+services:
+
+  postgres-db:
+    image: postgres:14
+    container_name: postgres-telehealth
+    environment:
+      POSTGRES_USER: telehealth_user
+      POSTGRES_PASSWORD: telehealth_pass
+      POSTGRES_DB: telehealth_db
+    ports:
+      - "5433:5432"
+
+  backend-py:
+    build: ./backend-py
+    container_name: backend-py
+    depends_on:
+      - postgres-db
+    environment:
+      DB_HOST: postgres-db
+      DB_PORT: 5432
+      DB_NAME: telehealth_db
+      DB_USER: telehealth_user
+      DB_PASS: telehealth_pass
+    ports:
+      - "5000:5000"
+
+  microservice-csharp:
+    build: ./microservice-csharp
+    container_name: microservice-csharp
+    depends_on:
+      - postgres-db
+    environment:
+      SERVICE_PORT: 8080
+      DB_HOST: postgres-db
+      DB_PORT: 5432
+      DB_NAME: telehealth_db
+      DB_USER: telehealth_user
+      DB_PASS: telehealth_pass
+    ports:
+      - "8080:8080"
+
+  frontend-react:
+    build: ./frontend-react
+    container_name: frontend-react
+    depends_on:
+      - backend-py
+      - microservice-csharp
+    ports:
+      - "3000:3000"
