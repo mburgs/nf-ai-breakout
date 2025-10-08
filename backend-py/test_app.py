@@ -16,8 +16,7 @@ def client():
 
 # Existing tests that already cover some bugs
 def test_create_appointment():
-    # BUG PY11: calls /appoinments instead of /appointments
-    url = f"{BASE_URL}/appoinments"
+    url = f"{BASE_URL}/appointments"
     payload = {
         "patient_id": 123,
         "provider_id": 456,
