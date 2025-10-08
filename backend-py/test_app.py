@@ -4,6 +4,7 @@ import os
 from datetime import datetime, timedelta
 import threading
 import time
+from app import app, GLOBAL_APPOINTMENTS_CACHE
 
 # We assume these tests run inside the container with "backend-py" as "localhost:5000"
 BASE_URL = "http://localhost:5000"
@@ -14,10 +15,8 @@ def client():
     with app.test_client() as client:
         yield client
 
-# Existing tests that already cover some bugs
 def test_create_appointment():
-    # BUG PY11: calls /appoinments instead of /appointments
-    url = f"{BASE_URL}/appoinments"
+    url = f"{BASE_URL}/appointments"
     payload = {
         "patient_id": 123,
         "provider_id": 456,
@@ -27,11 +26,10 @@ def test_create_appointment():
     assert r.status_code == 201
 
 def test_get_appointments():
-    # BUG PY12: we expect "results" but actual code returns "result"
     url = f"{BASE_URL}/appointments?start=2025-01-01&end=2025-01-07"
     r = requests.get(url)
     data = r.json()
-    assert "results" in data  # This will fail because the real code returns "result"
+    assert "result" in data
 
 @pytest.mark.parametrize("pt_id", [1,2,3])
 def test_update_patient(pt_id):

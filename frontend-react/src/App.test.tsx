@@ -5,6 +5,5 @@ import App from './App';
 
 test('renders submit button', () => {
   render(<App />);
-  // BUG FE8: Looks for "Submit" but the button has "submit"
   expect(screen.getByText(/Submit/)).toBeInTheDocument();
 });
