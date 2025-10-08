@@ -115,8 +115,10 @@ def test_microservice_connection():
     # BUG PY10: Missing http:// prefix in requests
     from app import get_db_connection
     import re
+    import os
     
-    with open('/app/app.py', 'r') as f:
+    app_path = '/app/app.py' if os.path.exists('/app/app.py') else os.path.join(os.path.dirname(__file__), 'app.py')
+    with open(app_path, 'r') as f:
         content = f.read()
         assert 'http://microservice-csharp:8080' in content
 
