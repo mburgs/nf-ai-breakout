@@ -3,7 +3,8 @@ WORKDIR /app
 
 # Copy only the .csproj first
 COPY TelehealthMicroservice.csproj ./
-RUN dotnet restore TelehealthMicroservice.csproj
+RUN dotnet nuget locals all --clear
+RUN dotnet restore TelehealthMicroservice.csproj --force
 
 # Then copy the rest
 COPY . ./
