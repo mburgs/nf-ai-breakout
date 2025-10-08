@@ -14,8 +14,7 @@ namespace TelehealthMicroservice
         {
             var builder = WebApplication.CreateBuilder(args);
 
-            // BUG CS14: Reads SERVICE_POR instead of SERVICE_PORT
-            var portStr = Environment.GetEnvironmentVariable("SERVICE_POR") ?? "8080";
+            var portStr = Environment.GetEnvironmentVariable("SERVICE_PORT") ?? "8080";
             // BUG CS1: The microservice runs on 8081, but docker-compose says 8080
             builder.WebHost.UseUrls($"http://0.0.0.0:{portStr}");
 
