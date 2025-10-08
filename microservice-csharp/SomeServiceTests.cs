@@ -3,6 +3,7 @@ using System;
 using System.Threading.Tasks;
 using System.IO;
 using System.Collections.Concurrent;
+using System.Linq;
 
 namespace TelehealthMicroservice
 {
