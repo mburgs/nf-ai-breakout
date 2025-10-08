@@ -107,7 +107,7 @@ def get_appointments():
     else:
         return jsonify({"error": "Missing date range"}), 400
 
-@app.route("/providers/availabillity", methods=["GET"])  # BUG PY1: Misspelled "availabillity"
+@app.route("/providers/availability", methods=["GET"])
 def get_provider_availability():
     # BUG PY9: Time parsing error or data corruption in reschedule not shown here
     # Just returning something
