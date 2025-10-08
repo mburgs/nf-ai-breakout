@@ -11,6 +11,8 @@ services:
       POSTGRES_USER: telehealth_user
       POSTGRES_PASSWORD: telehealth_pass
       POSTGRES_DB: telehealth_db
+    volumes:
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql
     ports:
       - "5433:5432"
 
@@ -26,7 +28,7 @@ services:
       DB_USER: telehealth_user
       DB_PASS: telehealth_pass
     ports:
-      - "5000:5000"
+      - "5001:5000"
 
   microservice-csharp:
     build: ./microservice-csharp

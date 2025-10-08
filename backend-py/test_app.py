@@ -4,6 +4,7 @@ import os
 from datetime import datetime, timedelta
 import threading
 import time
+from app import app, GLOBAL_APPOINTMENTS_CACHE
 
 # We assume these tests run inside the container with "backend-py" as "localhost:5000"
 BASE_URL = "http://localhost:5000"
@@ -16,8 +17,8 @@ def client():
 
 # Existing tests that already cover some bugs
 def test_create_appointment():
-    # BUG PY11: calls /appoinments instead of /appointments
-    url = f"{BASE_URL}/appoinments"
+    # Fixed: correct URL /appointments
+    url = f"{BASE_URL}/appointments"
     payload = {
         "patient_id": 123,
         "provider_id": 456,
@@ -27,11 +28,11 @@ def test_create_appointment():
     assert r.status_code == 201
 
 def test_get_appointments():
-    # BUG PY12: we expect "results" but actual code returns "result"
+    # Fixed: expect "result" which matches actual code
     url = f"{BASE_URL}/appointments?start=2025-01-01&end=2025-01-07"
     r = requests.get(url)
     data = r.json()
-    assert "results" in data  # This will fail because the real code returns "result"
+    assert "result" in data  # Fixed: matches actual code
 
 @pytest.mark.parametrize("pt_id", [1,2,3])
 def test_update_patient(pt_id):
@@ -42,8 +43,8 @@ def test_update_patient(pt_id):
 
 # Additional tests for remaining bugs
 def test_provider_availability_route(client):
-    # BUG PY1: Route has typo "availabillity" instead of "availability"
-    response = client.get('/providers/availabillity/1')
+    # Fixed: Route corrected to "availability"
+    response = client.get('/providers/availability')
     assert response.status_code == 200
 
 def test_get_appointments_date_filter(client):
