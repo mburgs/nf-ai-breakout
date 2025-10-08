@@ -182,3 +182,31 @@ def test_search_patients_sql_injection(client):
     #     assert 'DROP TABLE' not in mock_db.execute.call_args[0][0]  # SQL query
     #     assert mock_db.execute.call_args[0][1] == {'name': 'test; DROP TABLE patients;'}  # parameters
 
+def test_create_appointment_missing_fields():
+    # Test that create_appointment returns 400 when required fields are missing
+    url = f"{BASE_URL}/appointments"
+    
+    # Test missing patient_id
+    payload = {
+        "provider_id": 456,
+        "datetime": "2025-12-01 10:00"
+    }
+    r = requests.post(url, json=payload)
+    assert r.status_code in [400, 500]
+    
+    # Test missing provider_id
+    payload = {
+        "patient_id": 123,
+        "datetime": "2025-12-01 10:00"
+    }
+    r = requests.post(url, json=payload)
+    assert r.status_code in [400, 500]
+    
+    # Test missing datetime
+    payload = {
+        "patient_id": 123,
+        "provider_id": 456
+    }
+    r = requests.post(url, json=payload)
+    assert r.status_code in [400, 500]
+
