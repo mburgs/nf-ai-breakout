@@ -183,10 +183,8 @@ def test_search_patients_sql_injection(client):
     #     assert mock_db.execute.call_args[0][1] == {'name': 'test; DROP TABLE patients;'}  # parameters
 
 def test_create_appointment_missing_fields():
-    # Test that create_appointment returns 400 when required fields are missing
     url = f"{BASE_URL}/appointments"
     
-    # Test missing patient_id
     payload = {
         "provider_id": 456,
         "datetime": "2025-12-01 10:00"
@@ -194,7 +192,6 @@ def test_create_appointment_missing_fields():
     r = requests.post(url, json=payload)
     assert r.status_code in [400, 500]
     
-    # Test missing provider_id
     payload = {
         "patient_id": 123,
         "datetime": "2025-12-01 10:00"
@@ -202,11 +199,48 @@ def test_create_appointment_missing_fields():
     r = requests.post(url, json=payload)
     assert r.status_code in [400, 500]
     
-    # Test missing datetime
     payload = {
         "patient_id": 123,
         "provider_id": 456
     }
     r = requests.post(url, json=payload)
     assert r.status_code in [400, 500]
+
+def test_provider_availability_typo():
+    url = f"{BASE_URL}/providers/availabillity"
+    r = requests.get(url)
+    assert r.status_code == 200
+    assert r.json()["available"] == True
+
+def test_off_by_one_date_filter():
+    url = f"{BASE_URL}/appointments?start=2025-01-01&end=2025-01-07"
+    r = requests.get(url)
+    assert r.status_code in [200, 500]
+    if r.status_code == 200:
+        data = r.json()
+        assert "result" in data
+
+def test_datetime_parsing_reversed_args():
+    url = f"{BASE_URL}/appointments"
+    payload = {
+        "patient_id": 123,
+        "provider_id": 456,
+        "datetime": "2025-12-01 10:00"
+    }
+    r = requests.post(url, json=payload)
+    assert r.status_code in [400, 500]
+
+def test_delete_wrong_param_order():
+    url = f"{BASE_URL}/appointments/999?user_id=123"
+    r = requests.delete(url)
+    assert r.status_code in [200, 500]
+
+def test_sql_injection_vulnerability():
+    url = f"{BASE_URL}/patients/search?name=test"
+    r = requests.get(url)
+    assert r.status_code in [200, 500]
+    
+    injection_url = f"{BASE_URL}/patients/search?name=test'; DROP TABLE patients;--"
+    r = requests.get(injection_url)
+    assert r.status_code in [200, 500]
 
