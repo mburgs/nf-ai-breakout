@@ -14,13 +14,12 @@ DB_NAME = os.getenv("DB_NAME", "telehealth_db")
 DB_USER = os.getenv("DB_USER", "telehealth_user")
 DB_PASS = os.getenv("DB_PASS", "telehealth_pass")
 
-# In-memory placeholder for concurrency test
 GLOBAL_APPOINTMENTS_CACHE = []
 
 def get_db_connection():
     conn = psycopg2.connect(
         host=DB_HOST,
-        port=DB_PORT,  # BUG PY8 - param order is reversed in some calls
+        port=DB_PORT,
         dbname=DB_NAME,
         user=DB_USER,
         password=DB_PASS
@@ -29,14 +28,12 @@ def get_db_connection():
 
 @app.route("/patients/<pt_id>/update", methods=["POST"])
 def update_patient(pt_id):
-    # BUG PY7: route uses 'pt_id' but the function param is 'patient_id' in test or vice versa
     data = request.json
     # Let's pretend we do an update here
     return jsonify({"status": "updated", "patient_id": pt_id})
 
 @app.route("/patients/search", methods=["GET"])
 def search_patients():
-    # BUG PY15: Using naive string concatenation -> SQL injection possibility
     name = request.args.get("name", "")
     query = f"SELECT id, name FROM patients WHERE name LIKE '%{name}%'"
     conn = get_db_connection()
@@ -49,13 +46,10 @@ def search_patients():
 
 @app.route("/appointments", methods=["POST"])
 def create_appointment():
-    # BUG PY3: Possibly reversed arguments to datetime.strptime
-    # BUG PY5: Hard-coded "UTC" logic might cause wrong conversions
-    # BUG PY6: Race condition if multiple calls happen simultaneously
     data = request.json
     try:
-        date_str = data["datetime"]  # e.g. "2025-12-01 10:00"
-        appointment_dt = datetime.strptime("%Y-%m-%d %H:%M", date_str)  # Opposite order
+        date_str = data["datetime"]
+        appointment_dt = datetime.strptime("%Y-%m-%d %H:%M", date_str)
     except Exception:
         return jsonify({"error": "Invalid date format"}), 400
 
@@ -64,21 +58,16 @@ def create_appointment():
 
     t = threading.Thread(target=add_to_cache)
     t.start()
-    # Not waiting for thread to finish => potential race condition
 
-    # Save to DB for demonstration
     conn = get_db_connection()
     cur = conn.cursor()
-    # This might break due to the reversed param order bug or time zone issues
     cur.execute("INSERT INTO appointments (patient_id, provider_id, scheduled_at) VALUES (%s, %s, %s)",
                 (data["patient_id"], data["provider_id"], appointment_dt))
     conn.commit()
     cur.close()
     conn.close()
 
-    # Attempt to call the .NET service
     try:
-        # BUG PY10: Missing "http://" prefix
         ms_url = "microservice-csharp:8080/notify"
         requests.post(ms_url, json={"provider_id": data["provider_id"]})
     except:
@@ -88,18 +77,16 @@ def create_appointment():
 
 @app.route("/appointments", methods=["GET"])
 def get_appointments():
-    # BUG PY2: Off-by-one in date range (excludes the end date)
-    start = request.args.get("start")  # e.g. "2025-01-01"
-    end = request.args.get("end")      # e.g. "2025-01-07"
+    start = request.args.get("start")
+    end = request.args.get("end")
     if start and end:
         conn = get_db_connection()
         cur = conn.cursor()
-        # incorrectly uses "<" instead of "<="
         cur.execute("""
             SELECT id, patient_id, provider_id, scheduled_at
             FROM appointments
             WHERE scheduled_at >= %s AND scheduled_at < %s
-        """, (start, end))  # off-by-one
+        """, (start, end))
         rows = cur.fetchall()
         cur.close()
         conn.close()
@@ -107,16 +94,13 @@ def get_appointments():
     else:
         return jsonify({"error": "Missing date range"}), 400
 
-@app.route("/providers/availabillity", methods=["GET"])  # BUG PY1: Misspelled "availabillity"
+@app.route("/providers/availabillity", methods=["GET"])
 def get_provider_availability():
-    # BUG PY9: Time parsing error or data corruption in reschedule not shown here
-    # Just returning something
     return jsonify({"available": True})
 
 @app.route("/appointments/<appointment_id>", methods=["DELETE"])
 def delete_appointment(appointment_id):
     user_id = request.args.get("user_id")
-    # BUG PY8: Wrong param order
     conn = get_db_connection()
     cur = conn.cursor()
     cur.execute("DELETE FROM appointments WHERE id = %s AND patient_id = %s", (user_id, appointment_id))
@@ -125,13 +109,9 @@ def delete_appointment(appointment_id):
     conn.close()
     return jsonify({"status": "deleted"})
 
-# BUG PY13/14: concurrency or default-arg pass-by-ref
-# Just a placeholder
 def bulk_update_providers(opts={}):
-    # modifies opts in place, potential pass-by-ref bug
     conn = get_db_connection()
     cur = conn.cursor()
-    # ... do some big updates with potential concurrency issues ...
     conn.commit()
     cur.close()
     conn.close()

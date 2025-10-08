@@ -14,9 +14,7 @@ namespace TelehealthMicroservice
         {
             var builder = WebApplication.CreateBuilder(args);
 
-            // BUG CS14: Reads SERVICE_POR instead of SERVICE_PORT
             var portStr = Environment.GetEnvironmentVariable("SERVICE_POR") ?? "8080";
-            // BUG CS1: The microservice runs on 8081, but docker-compose says 8080
             builder.WebHost.UseUrls($"http://0.0.0.0:{portStr}");
 
             var app = builder.Build();
@@ -38,11 +36,10 @@ namespace TelehealthMicroservice
                     var urgent = body.ContainsKey("urgent") && (bool)body["urgent"];
                     var message = body.ContainsKey("message") ? (string)body["message"] : "Default notification";
                     
-                    // Record the notification action
                     svc.RecordProviderAction();
                     
                     var result = await svc.SendNotificationAsync(urgent, message);
-                    await context.Response.WriteAsJsonAsync(new { status = "Ok", result }); // BUG CS11 returns "Ok" not "OK"
+                    await context.Response.WriteAsJsonAsync(new { status = "Ok", result });
                 }
             });
 
@@ -68,16 +65,13 @@ namespace TelehealthMicroservice
                 var appointmentTime = svc.ParseDate(dateTimeStr);
                 var utcAppointmentTime = svc.ConvertToUTC(appointmentTime);
 
-                // Check provider availability
                 if (!svc.IsProviderAvialable(providerId))
                 {
                     return Results.BadRequest(new { error = "Provider is not available" });
                 }
 
-                // Process available time slots
                 svc.ProcessSlots();
 
-                // Record the scheduling action
                 svc.RecordProviderAction();
 
                 return Results.Ok(new { 
