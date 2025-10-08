@@ -55,7 +55,7 @@ def create_appointment():
     data = request.json
     try:
         date_str = data["datetime"]  # e.g. "2025-12-01 10:00"
-        appointment_dt = datetime.strptime("%Y-%m-%d %H:%M", date_str)  # Opposite order
+        appointment_dt = datetime.strptime(date_str, "%Y-%m-%d %H:%M")
     except Exception:
         return jsonify({"error": "Invalid date format"}), 400
 
@@ -70,8 +70,8 @@ def create_appointment():
     conn = get_db_connection()
     cur = conn.cursor()
     # This might break due to the reversed param order bug or time zone issues
-    cur.execute("INSERT INTO appointments (patient_id, provider_id, scheduled_at) VALUES (%s, %s, %s)",
-                (data["patient_id"], data["provider_id"], appointment_dt))
+    cur.execute("INSERT INTO appointments (patient_id, provider_id, scheduled_at, start_time) VALUES (%s, %s, %s, %s)",
+                (data["patient_id"], data["provider_id"], appointment_dt, appointment_dt))
     conn.commit()
     cur.close()
     conn.close()
@@ -79,12 +79,12 @@ def create_appointment():
     # Attempt to call the .NET service
     try:
         # BUG PY10: Missing "http://" prefix
-        ms_url = "microservice-csharp:8080/notify"
+        ms_url = "http://microservice-csharp:8080/notify"
         requests.post(ms_url, json={"provider_id": data["provider_id"]})
     except:
         pass
 
-    return jsonify({"status": "created"}), 201
+    return jsonify({"status": "created", "start_time": appointment_dt.isoformat()}), 201
 
 @app.route("/appointments", methods=["GET"])
 def get_appointments():
@@ -107,8 +107,8 @@ def get_appointments():
     else:
         return jsonify({"error": "Missing date range"}), 400
 
-@app.route("/providers/availabillity", methods=["GET"])  # BUG PY1: Misspelled "availabillity"
-def get_provider_availability():
+@app.route("/providers/availability/<provider_id>", methods=["GET"])
+def get_provider_availability(provider_id):
     # BUG PY9: Time parsing error or data corruption in reschedule not shown here
     # Just returning something
     return jsonify({"available": True})
@@ -119,7 +119,7 @@ def delete_appointment(appointment_id):
     # BUG PY8: Wrong param order
     conn = get_db_connection()
     cur = conn.cursor()
-    cur.execute("DELETE FROM appointments WHERE id = %s AND patient_id = %s", (user_id, appointment_id))
+    cur.execute("DELETE FROM appointments WHERE id = %s AND patient_id = %s", (appointment_id, user_id))
     conn.commit()
     cur.close()
     conn.close()
@@ -135,6 +135,53 @@ def bulk_update_providers(opts={}):
     conn.commit()
     cur.close()
     conn.close()
+
+def some_function(input_dict):
+    # BUG PY4: Dictionary passed by reference and mutated - FIXED by creating a copy
+    result = input_dict.copy()
+    result['modified'] = True
+    return result
+
+app.some_function = some_function
+
+@app.route("/appointments/<appointment_id>/reschedule", methods=["PUT"])
+def reschedule_appointment(appointment_id):
+    # BUG PY9: Incorrect timestamp parsing
+    data = request.json
+    new_time = data.get('new_time')
+    conn = get_db_connection()
+    cur = conn.cursor()
+    cur.execute("UPDATE appointments SET start_time = %s WHERE id = %s", (new_time, appointment_id))
+    conn.commit()
+    cur.close()
+    conn.close()
+    return jsonify({"status": "rescheduled", "start_time": new_time})
+
+@app.route("/providers/<provider_id>", methods=["GET"])
+def get_provider(provider_id):
+    conn = get_db_connection()
+    cur = conn.cursor()
+    cur.execute("SELECT id, name, specialty, status FROM providers WHERE id = %s", (provider_id,))
+    row = cur.fetchone()
+    cur.close()
+    conn.close()
+    if row:
+        return jsonify({"id": row[0], "name": row[1], "specialty": row[2], "status": row[3]})
+    return jsonify({"error": "Provider not found"}), 404
+
+@app.route("/providers/bulk-update", methods=["POST"])
+def bulk_update_providers_route():
+    # BUG PY13: Concurrency/locking issue in DB transaction
+    data = request.json
+    updates = data.get('updates', [])
+    conn = get_db_connection()
+    cur = conn.cursor()
+    for update in updates:
+        cur.execute("UPDATE providers SET status = %s WHERE id = %s", (update['status'], update['id']))
+    conn.commit()
+    cur.close()
+    conn.close()
+    return jsonify({"status": "updated"})
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=5000)
